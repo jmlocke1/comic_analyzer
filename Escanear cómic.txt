@@ -1,0 +1,126 @@
+Tengo un cómic en "/home/josemi/comic_entrada/Batman Novaro Baticomic 01"
+Este cómic está compuesto de portada (1ª página), alguna página de publicidad y varias historias.
+Quiero que localices las diferentes historias que hay en el cómic y generes un fichero json con la siguiente información:
+Por cada historia:
+- Título de la historia
+- Personajes principales de la historia
+- Personajes secundarios de la historia
+- Sinopsis de la historia
+Dado que el cómic está compuesto de muchas páginas, lee las páginas una a una y ve guardando información de cada una de las páginas, para no sobrecargar el contexto. Si es necesario, recorre primero todas las páginas para identificar las historias. Si tienes dudas de si una página concreta es publicidad o parte de la historia, pregúntame.
+¡Adelante, campeón!
+
+Tengo un cómic en "/home/josemi/comic_entrada/Batman Novaro Baticomic 01"
+Este cómic está compuesto de portada (1ª página), alguna página de publicidad y varias historias.
+Quiero que localices las diferentes historias que hay en el cómic y generes un fichero json con la siguiente información:
+Por cada historia:
+- Título de la historia
+- Página de inicio de la historia
+- Última página de la historia
+Dado que el cómic está compuesto de muchas páginas, lee las páginas una a una y ve guardando información de cada una de las páginas en el fichero json, para no sobrecargar el contexto. Si tienes dudas de si una página concreta es publicidad o parte de la historia, pregúntame.
+
+
+Analizar cómics.
+Necesito que me ayudes a desarrollar un sistema para analizar cómics. Lo que quiero conseguir al analizar un cómic es lo siguiente:
+Un cómic se compone de portada, una o más historias y puede tener algunas páginas de publicidad.
+Una historia tiene una primera página con el título de la historia y, en algunas, la información sobre los artistas que han colaborado en la historia.
+Dado que un cómic puede contener muchas páginas, necesito que me ayudes a desarrollar un sistema agéntico que cree un pipeline que analice las páginas una por una y vaya almacenando la información, un buen sistema sería con un script en Python. En concreto, la información que necesito es la siguiente:
+- Portada: La portada la copia tal cual a la carpeta de salida
+- Debe recorrer todas las imágenes del cómic e identificar en qué página empieza y acaba cada historia y guardar esa información en un fichero json en la carpeta de salida
+- Fichero json: En el fichero json se guardará información de todas las historias:
+    - Título de la historia
+    - Página de inicio de la historia
+    - Página de finalización de la historia
+    - Sinopsis de la historia
+Si algún paso no lo entiendes, pregúntame y te lo aclararé. No inventes cosas ni especules
+
+
+5. Preguntas que necesito que me aclares
+
+A. Entrada y salida
+
+    ¿En qué formato llega el cómic: imágenes sueltas ya ordenadas, o hay que abrir PDF/CBZ/CBR? Si son imágenes sueltas, ¿el nombre de fichero garantiza el orden de lectura?
+    La portada: ¿es siempre la primera página, o debe detectarse (puede haber portada interior, cabecera, número de issue, código de barras…)? ¿Puede coincidir la portada con el inicio de una historia?
+    ¿Cómo quieres el fichero de portada en la salida: con el nombre original o renombrado (p. ej. cover.png)? ¿Y si el original está en un formato que quieras convertir?
+
+B. Qué cuenta como "historia"
+4. Si un mismo título se publica en varias entregas separadas por publicidad, ¿son varias historias o una sola con rangos múltiples?
+5. ¿Hay que tratar como historias las páginas no narrativas (anuncios, índice, cartas al lector, "próximo número")? ¿Las quieres en el JSON (como ahora unclassified_pages) o descartarlas?
+6. ¿Los créditos de los artistas quieres guardarlos en el JSON (¿estructura: guion / lápiz / tinta / color / letra?) o solo usarlos como señal para saber dónde empieza la historia?
+7. ¿Casos límite reales en tus cómics: historias de una sola página, dos historias que comparten página de apertura, secuelas "parte 2/3"?
+
+C. Sinopsis
+8. ¿Idioma de la sinopsis y extensión objetivo? ¿Debe ser neutra, tipo catálogo, sin spoilers del final?
+9. ¿La sinopsis debe basarse solo en el texto/OCR o también en la interpretación de lo que se ve en las viñetas?
+10. ¿Quieres además un resumen global del cómic, o solo por historia?
+
+D. Motor y entorno
+11. ¿Qué modelo visual tienes disponible/permitido (API de OpenAI / Anthropic / Gemini, o modelo local con Ollama/vLLM)? ¿Hay límite de coste por cómic?
+12. ¿Prefieres un pipeline Python simple y depurable, o un framework de orquestación (LangGraph, CrewAI)? Yo recomiendo el simple: el comportamiento agéntico real está en la caché, los reintentos y el tool de lectura de páginas vecinas.
+13. ¿Entorno objetivo (SO, versión mínima de Python), y hay restricción de dependencias (¿puedo usar Pillow, pydantic, pymupdf, httpx/SDK oficial)?
+
+E. Robustez
+14. ¿Necesitas que se pueda reanudar tras un corte (checkpoints) y que no se repita trabajo ya hecho? ¿Te vale el enfoque de caché por hash?
+15. ¿Qué debe pasar si el análisis no encuentra ninguna historia claramente identificada: fallar con error o terminar con avisos en el log y devolver lo que tenga?
+
+Respuestas:
+A. Entrada y salida
+- En esta primera iteración, la entrada serán imágenes sueltas en las que el fichero garantiza el orden de lectura (normalmente con un texto fijo y un número que indica el número de página)
+- Portada: La portada siempre es la primera página, pero habrá cómics que tengan portadas alternativas en las siguientes páginas, siempre antes de la primera historia. La portada nunca coincide con el inicio de una historia.
+- Fichero de salida: Los cómics de entrada estarán en la carpeta "/home/josemi/comic/comic_entrada/carpetadecomic", donde carpetadecomic cambiará con cada cómic. Los ficheros de salida se crearán en la carpeta "/home/josemi/comic/comic_salida/carpetadecomic". La portada se tiene que copiar tal cual en la salida. La primera página de cada historia también se copiará tal cual en la carpeta de salida, así como el fichero json resultante (el copiar la primera página de cada historia no te lo había dicho antes)
+- Nombre del fichero de salida: La portada se llamará igual que el fichero de entrada. La primera página de cada una de las historias tendrá el nombre de la historia (por ejemplo, si la historia se titula "El Vaticinador de Muertes", el fichero de salida se llamará "El vaticinador de muertes.jpg", o el formato que tenga de imagen). No es necesario convertir el original
+B. Qué cuenta como "historia"
+Algo que no te había dicho al principio es que las páginas de publicidad también quiero que se copien en la carpeta de salida, en la carpeta "/home/josemi/comic/comic_salida/carpetadecomic/publicidad". El nombre de salida de la página de publicidad será el mismo que el de la página de entrada.
+4. Si una historia tiene páginas de publicidad intercaladas entre ellas, la página de publicidad se copiará en la carpeta de salida indicada en el párrafo anterior, y se continuará analizando la historia. Internamente se contará como una única historia con rangos múltiples, de cara a analizar la sinopsis. En el json resultante basta con indicar la página de inicio y la página final de la historia
+5. Muy buena pregunta, te lo aclaro por partes:
+- Anuncios: ya lo he indicado en el párrafo anterior. No es necesario referenciarlos en el json de salida, únicamente copiarlas en la carpeta "/home/josemi/comic/comic_salida/carpetadecomic/publicidad"
+- Índice: Cuenta como historia, a nivel conceptual. El índice puede ocupar una o más páginas. Se contará como título de esta historia el nombre "Índice"
+- Cartas al lector: También cuenta como historia. El título será el que tenga la sección (Cartas al lector, Correo de los lectores, El laberinto del correo, etc...)
+- Próximo número. Si se identifica una página como próximo número, se copiará tal cual a la carpeta de salida "/home/josemi/comic/comic_salida/carpetadecomic", con el nombre de fichero "Próximo número.jpg" o la extensión que contenga. No es necesario que se añadan al json
+6. Créditos de los artistas: Es una información muy importante para mí, pero puede ser todo un reto identificarlos. Si se identifican correctamente, se añadirán al json de salida, dentro de su correspondiente historia.
+7. Casos límite: Historias de una sola página: puede ocurrir, es perfectamente posible. Para el resto de casos límite, los identificaré manualmente, puede ser todo un reto identificarlos
+8. Idioma de la sinopsis: inglés, francés, alemán y español. Debe estar contado como si un narrador estuviera resumiendo la historia, y no debe hacer spoiler del final
+9. La sinopsis debe basarse en todo lo que se pueda identificar en la página del cómic, texto e imágenes
+10. No es necesario un resumen global, solamente por historia
+D. Motor y entorno
+11. Modelo: Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf, con el modelo visual mmproj-BF16.gguf, corriendo sobre llama.cpp en la dirección http://localhost:8080. No hay límite de coste por cómic, pero dado que hay que analizar muchos cómics, el sistema debe ser lo más eficiente posible en tiempo. Si necesitas más datos técnicos del modelo y equipo donde se ejecuta, pregúntame.
+12. Prefiero el simple, como recomiendas
+13. Entorno objetivo:
+- SO: Linux Mint 22
+- Versión mínima de Python: La que prefieras. Puedes usar las dependencias que necesites, por ejemplo, creando un entorno local. Aunque si crees que funcionará mejor si se instala en global, las instalaremos en global
+
+E. Robustez
+14. Sí, necesito que se pueda reanudar tras un corte y, si es posible, que no se repita el trabajo ya hecho. El enfoque por hash me parece magnífico
+15. En muchos cómics puede ser sumamente difícil identificar el inicio de la historia. En caso de duda, quiero que aparezca la página dudosa en pantalla y yo diré si es historia o no (se puede utilizar el sistema gráfico de Python)
+Por último, una vez se analice todo el cómic, debe aparecer en pantalla un formulario con el nombre de todas las historias identificadas, página de inicio y fin (o todos los subrangos, en caso de que una historia tenga páginas de publicidad entre medias), y el resto de información que se haya identificado, así como las sinopsis de todas las historias en sus idiomas correspondientes. Yo revisaré el título de las historias y, en caso de que haya algún error (como ya he dicho antes, algunos cómics tienen baja visibilidad, incluso para los humanos), lo corregiré y pulsaré el botón de enviar, para que se genere el json final con las modificaciones que haya podido introducir
+
+
+Tres cosas que necesito que me confirmes
+
+    1. Portadas alternativas: ¿las copio a la raíz con su nombre original (lo que he programado), o las descartas?
+    2. Páginas "otra" (contraportada, legales, avisos del editor): ¿no se copian? ¿Deberían ir a algún sitio?
+    3. Nombre del JSON de salida: ¿<carpetadecomic>.json te vale, o prefieres otro nombre fijo?
+
+1. Portadas alternativas: Se copian a la raíz del cómic de salida
+2. Páginas "otra": Esas páginas no se copian
+3. Nombre del JSON de salida: <carpetadecomic>.json es perfecto, siendo <carpetadecomic> el nombre de la carpeta que se encuentra en "/home/josemi/comic/comic_entrada"
+
+En cuanto al uso, he realizado la prueba 1) comprobar que llama.cpp responde y que el mmproj funciona, y he recibido la siguiente salida:
+./.venv/bin/python run.py mi_comic --ping
+Servidor: {'salud': 'ok', 'modelos': ['/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf']}
+Traceback (most recent call last):
+  File "/home/josemi/comic/comic_analyzer/run.py", line 142, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/josemi/comic/comic_analyzer/run.py", line 39, in main
+    print("Prueba de visión:", llm.probar_vision(str(img)))
+                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/josemi/comic/comic_analyzer/comiclib/llm.py", line 165, in probar_vision
+    return chat(msgs, images=[encode_image(ruta_imagen)], max_tokens=120, json_mode=False)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/josemi/comic/comic_analyzer/comiclib/llm.py", line 154, in chat
+    raise Truncated("Respuesta cortada por max_tokens")
+comiclib.llm.Truncated: Respuesta cortada por max_tokens
+
+
+
+

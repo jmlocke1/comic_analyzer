@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import json
 from pathlib import Path
 
 # ---------------------------------------------------------------- rutas
@@ -25,9 +26,21 @@ JPEG_QUALITY  = int(os.environ.get("COMIC_JPEG_Q", "85"))
 MAX_PARALLEL = int(os.environ.get("COMIC_PARALLEL", "1"))
 
 # ---------------------------------------------------------------- generación
-MAX_TOKENS_PAGINA = int(os.environ.get("COMIC_MAX_TOKENS_PAG", "700"))
-MAX_TOKENS_SINOPSIS = int(os.environ.get("COMIC_MAX_TOKENS_SYN", "1800"))
+# Presupuestos generosos: si un modelo razona, el "pensamiento" cuenta como tokens.
+MAX_TOKENS_PAGINA    = int(os.environ.get("COMIC_MAX_TOKENS_PAG", "1200"))
+MAX_TOKENS_SINOPSIS  = int(os.environ.get("COMIC_MAX_TOKENS_SYN", "2400"))
+MAX_TOKENS_PING      = int(os.environ.get("COMIC_MAX_TOKENS_PING", "512"))
+# Techo al que se duplica el presupuesto cuando una respuesta se corta.
+MAX_TOKENS_TECHO     = int(os.environ.get("COMIC_MAX_TOKENS_TECHO", "4096"))
+
 TEMPERATURE = 0.1
+
+# Cuerpo extra inyectado en cada petición. Úsalo si quieres desactivar el modo
+# razonamiento de tu build de llama.cpp, por ejemplo:
+#   COMIC_EXTRA_BODY='{"chat_template_kwargs":{"enable_thinking":false}}' \
+#       ./.venv/bin/python run.py mi_comic
+EXTRA_BODY = json.loads(os.environ.get("COMIC_EXTRA_BODY", "{}"))
+
 
 # ---------------------------------------------------------------- umbrales
 CONF_TITULO_OK = 0.75    # por debajo -> revisión humana

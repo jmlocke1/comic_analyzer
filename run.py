@@ -26,18 +26,63 @@ def main() -> int:
                     help="No muestra el formulario final: escribe el JSON directamente")
     ap.add_argument("--reanalizar", action="store_true", help="Ignora la caché de páginas")
     ap.add_argument("--ping", action="store_true", help="Comprueba el servidor y la visión")
+    ap.add_argument("--imagen", help="Imagen concreta para --ping (por defecto, una del cómic)")
+
     args = ap.parse_args()
 
     config.MAX_PARALLEL = args.parallel
 
-    if args.ping:
-        info = llm.server_info()
-        print("Servidor:", info)
-        primera = sorted(config.ENTRADA_BASE.rglob("*"))
-        img = next((p for p in primera if p.suffix.lower() in pages.EXTS), None)
-        if img:
-            print("Prueba de visión:", llm.probar_vision(str(img)))
+    def _ping(args) -> int:
+        print("Servidor:")
+        try:
+            info = llm.server_info()
+        except llm.LLMError as exc:
+            print(f"  ERROR: {exc}")
+            return 1
+        for k, v in info.items():
+            print(f"  {k}: {v}")
+
+        n_ctx = (info.get("props") or {}).get("n_ctx")
+        if n_ctx and int(n_ctx) < 4096:
+            print(f"  AVISO: n_ctx={n_ctx} es pequeño para páginas a "
+                f"{config.MAX_LONG_EDGE}px. Baja COMIC_MAX_EDGE a 1024 o sube -c.")
+
+        img = None
+        if args.imagen:
+            img = Path(args.imagen).expanduser()
+            if not img.is_file():
+                print(f"  ERROR: no existe {img}")
+                return 1
+        else:
+            carpeta = config.ENTRADA_BASE / args.comic
+            if carpeta.is_dir():
+                img = next((p for p in sorted(carpeta.iterdir())
+                            if p.suffix.lower() in pages.EXTS), None)
+            if img is None:
+                img = next((p for p in config.ENTRADA_BASE.rglob("*")
+                            if p.suffix.lower() in pages.EXTS), None)
+
+        if img is None:
+            print("\n  No encontré ninguna imagen de prueba.")
+            print("  Pásala a mano:  ./.venv/bin/python run.py mi_comic --ping --imagen /ruta/foto.jpg")
+            return 0
+
+        print(f"\nImagen de prueba: {img}")
+        print(f"  payload enviado: {len(llm.encode_image(str(img))) // 1024} KiB (base64)")
+        print(f"  presupuesto: {config.MAX_TOKENS_PING} tok")
+
+        t0 = time.time()
+        try:
+            print("\nRespuesta:", llm.probar_vision(str(img)))
+        except llm.LLMError as exc:
+            print(f"\nERROR: {exc}")
+            return 1
+        print(f"  tiempo {time.time() - t0:.1f}s | {llm.stats()}")
         return 0
+
+
+    if args.ping:
+        return _ping(args)
 
     comic = args.comic
     in_dir = config.ENTRADA_BASE / comic

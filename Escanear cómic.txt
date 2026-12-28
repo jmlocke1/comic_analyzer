@@ -275,3 +275,246 @@ exec "$SERVER_BIN" \
   --jinja \
   --host 127.0.0.1 --port 8080
   # fuera: --load-mode none --lazy-mode on --no-mmproj-offload
+
+Con la nueva configuración que has propuesto únicamente se usa la VRAM, no se carga nada en RAM, lo que hace que tenga que cargar constantemente desde el disco. El parámetro --load-mode none hacía que se cargaran datos en la ram (no sé qué datos se cargaban)
+
+El nuevo benchmark ha arrojado el siguiente resultado:
+=== BENCHMARK (frío vs caliente) ===
+
+--- Pasada 1 ---
+  solo texto       prompt=   39 compl= 260   15.8s  16.47 tok/s
+  imagen 768px     prompt=  590 compl= 208   15.9s  13.07 tok/s
+  imagen 1280px    prompt= 1079 compl= 234   15.7s  14.93 tok/s
+
+--- Pasada 2 ---
+  solo texto       prompt=   39 compl= 260    9.3s  27.94 tok/s
+  imagen 768px     prompt=  590 compl= 222    8.1s  27.34 tok/s
+  imagen 1280px    prompt= 1079 compl= 228    8.7s  26.21 tok/s
+
+--- Pasada 3 ---
+  solo texto       prompt=   39 compl= 260    9.9s  26.34 tok/s
+  imagen 768px     prompt=  590 compl= 219    7.6s  28.88 tok/s
+  imagen 1280px    prompt= 1079 compl= 207    7.3s  28.42 tok/s
+
+--- LECTURA ---
+  Si la pasada 1 es mucho peor que la 2 y la 3 -> coste de ARRANQUE
+  (lazy load / page cache / mmproj en frío), no de imagen.
+  Si las tres pasan lentas -> el cuello de botella es real y sostenido.
+
+
+El log de arranque del servidor es:
+ ./Qwen4-35B-A3B-q3k-XEON.sh
+0.00.571.308 I srv  llama_server: initializing ...
+0.00.571.337 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.700.454 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.705.958 I srv    load_model: loading model '/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf'
+0.01.401.754 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.691.985 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.01.716.261 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.716.289 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.716.319 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.716.425 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.716.442 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.716.503 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.716.638 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.01.716.692 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.01.716.738 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.01.716.794 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.01.716.838 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.716.850 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.716.864 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.01.716.913 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.01.716.958 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.01.716.973 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.01.716.987 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.01.717.033 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.717.130 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.717.182 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.717.226 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.01.717.268 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.717.311 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.717.368 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.717.413 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.01.717.456 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.01.717.473 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.01.717.487 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.01.717.502 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.01.717.544 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.13.429.732 W llama_context: n_ctx is not divisible by n_seq_max - rounding down to 24576
+0.21.982.229 I cmn          init: llama threadpool init, n_threads = 8
+0.29.286.028 W load_hparams: Qwen-VL models require at minimum 1024 image tokens to function correctly on grounding tasks
+0.29.286.036 W load_hparams: if you encounter problems with accuracy, try adding --image-min-tokens 1024
+0.29.286.038 W load_hparams: more info: https://github.com/ggml-org/llama.cpp/issues/16842
+
+0.29.286.045 W load_hparams: image max tokens is capped to 2116 by default, the model supports up to 4096
+0.29.286.047 W load_hparams: use --image-max-tokens to raise it, this needs more memory
+0.33.279.973 I srv    load_model: loaded multimodal model, '/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/mmproj-BF16.gguf'
+0.36.557.796 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 6144, kv_unified = 'false'
+0.36.558.334 I srv    load_model: prompt sharing between slots is disabled: it needs --kv-unified
+0.36.579.040 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.36.579.110 I srv  server_run_i: model loaded
+0.36.579.442 I srv  server_on_li: listening on http://localhost:8080
+
+
+Con esta nueva configuración de servidor no arranca, da fallos de memoria. La salida del servidor es la siguiente:
+./Qwen4-35B-A3B-q3k-XEON.sh
+0.00.517.968 I srv  llama_server: initializing ...
+0.00.517.998 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.521.994 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.528.737 I srv    load_model: loading model '/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf'
+0.01.252.733 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.581.463 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.581.474 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.581.503 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.581.630 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.581.644 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.581.695 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.581.884 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.01.581.935 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.01.581.984 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.01.582.051 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.01.582.100 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.582.112 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.582.127 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.01.582.185 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.01.582.242 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.01.582.255 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.01.582.267 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.01.582.313 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.582.417 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.582.481 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.582.530 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.01.582.582 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.582.634 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.582.686 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.582.738 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.01.582.795 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.01.582.811 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.01.582.825 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.01.582.839 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.01.582.892 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+1.28.412.837 I cmn          init: llama threadpool init, n_threads = 8
+1.28.808.424 W load_hparams: image max tokens is capped to 2116 by default, the model supports up to 4096
+1.28.808.432 W load_hparams: use --image-max-tokens to raise it, this needs more memory
+1.28.813.837 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 860.98 MiB on device 0: cudaMalloc failed: out of memory
+1.28.813.861 E ggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 902804096
+/home/josemi/llama.cpp/ggml/src/ggml-backend.cpp:329: GGML_ASSERT(buffer) failed
+[Nuevo LWP 116779]
+[Nuevo LWP 116778]
+[Nuevo LWP 116777]
+[Nuevo LWP 116776]
+[Nuevo LWP 116775]
+[Nuevo LWP 116774]
+[Nuevo LWP 116773]
+[Nuevo LWP 116772]
+[Nuevo LWP 116771]
+[Nuevo LWP 116770]
+[Nuevo LWP 116769]
+[Nuevo LWP 116765]
+[Nuevo LWP 116764]
+[Nuevo LWP 116763]
+[Depuración de hilo usando libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x000070b667f10553 in __GI___wait4 (pid=118037, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+aviso: 30	../sysdeps/unix/sysv/linux/wait4.c: No existe el archivo o el directorio
+#0  0x000070b667f10553 in __GI___wait4 (pid=118037, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x000070b668537253 in ggml_print_backtrace () from /home/josemi/llama.cpp/build/bin/libggml-base.so.1
+#2  0x000070b6685373fb in ggml_abort () from /home/josemi/llama.cpp/build/bin/libggml-base.so.1
+#3  0x000070b668552e01 in ggml_backend_buffer_set_usage () from /home/josemi/llama.cpp/build/bin/libggml-base.so.1
+#4  0x000070b6675f8692 in mtmd_model_loader::load_tensors(mtmd_model&, ggml_backend_buffer_type*, bool) () from /home/josemi/llama.cpp/build/bin/libmtmd.so.1
+#5  0x000070b6675c7dba in mtmd_model_load(char const*, mtmd_model_params const&, ggml_backend_buffer_type*)::{lambda(mtmd_modality)#1}::operator()(mtmd_modality) const () from /home/josemi/llama.cpp/build/bin/libmtmd.so.1
+#6  0x000070b6675c80d1 in mtmd_model_load(char const*, mtmd_model_params const&, ggml_backend_buffer_type*) () from /home/josemi/llama.cpp/build/bin/libmtmd.so.1
+#7  0x000070b66751b6ea in mtmd_context::mtmd_context(char const*, llama_model const*, mtmd_context_params const&, bool) () from /home/josemi/llama.cpp/build/bin/libmtmd.so.1
+#8  0x000070b667500641 in mtmd_init_from_file () from /home/josemi/llama.cpp/build/bin/libmtmd.so.1
+#9  0x000070b66882580a in server_context_impl::load_model(common_params&) () from /home/josemi/llama.cpp/build/bin/libllama-server-impl.so
+#10 0x000070b66871dfbe in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /home/josemi/llama.cpp/build/bin/libllama-server-impl.so
+#11 0x000070b66871f650 in llama_server(int, char**) () from /home/josemi/llama.cpp/build/bin/libllama-server-impl.so
+#12 0x000070b667e2a1ca in __libc_start_call_main (main=main@entry=0x59db82f372d0 <main>, argc=argc@entry=33, argv=argv@entry=0x7ffcac997f28) at ../sysdeps/nptl/libc_start_call_main.h:58
+aviso: 58	../sysdeps/nptl/libc_start_call_main.h: No existe el archivo o el directorio
+#13 0x000070b667e2a28b in __libc_start_main_impl (main=0x59db82f372d0 <main>, argc=33, argv=0x7ffcac997f28, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7ffcac997f18) at ../csu/libc-start.c:360
+aviso: 360	../csu/libc-start.c: No existe el archivo o el directorio
+#14 0x000059db82f37305 in _start ()
+[Inferior 1 (process 116749) detached]
+Abortado (`core' generado)
+
+
+Prueba con paralelismo 1:
+./.venv/bin/python run.py "Batman Baticomic Extra 2" --lote 8
+
+=== Batman Baticomic Extra 2 ===
+  entrada: /home/josemi/comic/comic_entrada/Batman Baticomic Extra 2
+  salida : /home/josemi/comic/comic_salida/Batman Baticomic Extra 2
+AVISO: la numeración de los ficheros no es consecutiva (0..33). Se usará el ORDEN de ficheros como número de página.
+
+=== LOTE DE PRUEBA: 8 páginas ===
+  concurrencia cliente: 1 | servidor: -np del script actual
+  [1/8] BC00a.jpg -> portada (41.1s)
+  [2/8] BC01a.jpg -> publicidad (43.0s)
+  [3/8] BC01b.jpg -> historia_inicio (30.4s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [4/8] BC02a.jpg -> historia_cuerpo (96.8s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [5/8] BC02b.jpg -> historia_cuerpo (108.2s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [6/8] BC02b_upscayl_2x_high-fidelity-4x.jpg -> historia_cuerpo (78.8s)
+  [7/8] BC03a.jpg -> historia_inicio (40.4s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [8/8] BC03b.jpg -> historia_cuerpo (76.9s)
+  tiempo total  : 515.5s
+  media/página  : 64.4s
+  llamadas      : 12
+  tokens salida : 13950
+
+Prueba con paralelismo 4:
+./.venv/bin/python run.py "Batman Baticomic Extra 2" --lote 8 --reanalizar
+
+=== Batman Baticomic Extra 2 ===
+  entrada: /home/josemi/comic/comic_entrada/Batman Baticomic Extra 2
+  salida : /home/josemi/comic/comic_salida/Batman Baticomic Extra 2
+AVISO: la numeración de los ficheros no es consecutiva (0..33). Se usará el ORDEN de ficheros como número de página.
+
+=== LOTE DE PRUEBA: 8 páginas ===
+  concurrencia cliente: 4 | servidor: -np del script actual
+  [1/8] BC00a.jpg -> portada (42.1s)
+  [2/8] BC01a.jpg -> publicidad (39.8s)
+  [3/8] BC01b.jpg -> historia_inicio (38.6s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [4/8] BC02a.jpg -> historia_cuerpo (78.7s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [5/8] BC02b.jpg -> historia_inicio (81.5s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [6/8] BC02b_upscayl_2x_high-fidelity-4x.jpg -> historia_cuerpo (101.7s)
+  [7/8] BC03a.jpg -> historia_cuerpo (38.5s)
+    [aviso] cortado a 1200 tok -> reintento con 2400
+  [8/8] BC03b.jpg -> historia_cuerpo (90.9s)
+  tiempo total  : 511.8s
+  media/página  : 64.0s
+  llamadas      : 12
+  tokens salida : 14012
+
+
+Con la nueva configuración, la prueba arroja estos resultados:
+./.venv/bin/python run.py "Batman Baticomic Extra 2" --lote 8 --reanalizar
+
+=== Batman Baticomic Extra 2 ===
+  entrada: /home/josemi/comic/comic_entrada/Batman Baticomic Extra 2
+  salida : /home/josemi/comic/comic_salida/Batman Baticomic Extra 2
+AVISO: la numeración de los ficheros no es consecutiva (0..33). Se usará el ORDEN de ficheros como número de página.
+
+=== LOTE DE PRUEBA: 8 páginas ===
+  concurrencia cliente: 1 | servidor: -np del script actual
+  [1/8] BC00a.jpg -> portada (34.1s)
+  [2/8] BC01a.jpg -> publicidad (32.1s)
+  [3/8] BC01b.jpg -> publicidad (35.3s)
+  [4/8] BC02a.jpg -> historia_cuerpo (34.7s)
+  [5/8] BC02b.jpg -> historia_cuerpo (26.4s)
+  [6/8] BC02b_upscayl_2x_high-fidelity-4x.jpg -> historia_cuerpo (29.8s)
+  [7/8] BC03a.jpg -> historia_cuerpo (26.8s)
+  [8/8] BC03b.jpg -> historia_cuerpo (32.0s)
+  tiempo total  : 251.3s
+  media/página  : 31.4s
+  llamadas      : 8
+  tokens salida : 5531
+
+Ahora ha identificado la página 3 (BC01b.jpg) como publicidad, en lugar de como el inicio de la historia. No hemos ganado casi nada de tiempo y se cometen errores graves, hay que mirar hacia otro lado para aumentar el rendimiento.

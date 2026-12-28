@@ -10,6 +10,36 @@ from pathlib import Path
 import config
 from comiclib import analyze, cache, exports, llm, pages, synopsis, ui
 
+def _calentar(pag) -> None:
+    if not pag:
+        return
+    print("  Calentando el servidor...")
+    t0 = time.time()
+    try:
+        llm.chat([{"role": "user", "content": "Responde solo: OK"}],
+                images=[llm.encode_image(pag[0].path, max_edge=512)],
+                max_tokens=8, json_mode=False)
+    except llm.LLMError as exc:
+        print(f"    [aviso] calentamiento fallido: {exc}")
+    else:
+        print(f"    listo en {time.time() - t0:.1f}s")
+
+def _lote(args, pag) -> int:
+    """Analiza un lote de páginas reales con el prompt de producción y mide reloj."""
+    sub = pag[:args.lote]
+    print(f"\n=== LOTE DE PRUEBA: {len(sub)} páginas ===")
+    print(f"  concurrencia cliente: {args.parallel} | servidor: -np del script actual")
+    t0 = time.time()
+    analyze.analizar_paginas(sub, reviewer=None, draft=None,
+                             reanalizar=args.reanalizar)
+    dt = time.time() - t0
+    s = llm.stats()
+    print(f"  tiempo total  : {dt:.1f}s")
+    print(f"  media/página  : {dt / len(sub):.1f}s")
+    print(f"  llamadas      : {s['llamadas']}")
+    print(f"  tokens salida : {s['completion_tokens']}")
+    return 0
+
 
 def ruta_salida(comic: str) -> Path:
     return config.SALIDA_BASE / comic
@@ -29,6 +59,11 @@ def main() -> int:
     ap.add_argument("--imagen", help="Imagen concreta para --ping (por defecto, una del cómic)")
     ap.add_argument("--benchmark", action="store_true",
                     help="Mide velocidad texto vs visión y distintos tamaños de imagen")
+    ap.add_argument("--sin-calentar", action="store_true",
+                    help="Se salta la petición de descarte previa al análisis")
+    ap.add_argument("--lote", type=int, metavar="N",
+                    help="Analiza solo las N primeras páginas y mide el tiempo de lote")
+
 
 
     args = ap.parse_args()
@@ -39,62 +74,39 @@ def main() -> int:
 
 
     def _benchmark(args, img) -> int:
-        print("\n=== BENCHMARK DE RENDIMIENTO ===")
-        casos = [("solo texto (sin imagen)", None)]
-        for edge in (768, 1024, 1280, 1600):
-            casos.append((f"imagen {edge}px", edge))
+        print("\n=== BENCHMARK (frío vs caliente) ===")
+        casos = [("solo texto", None), ("imagen 768px", 768), ("imagen 1280px", 1280)]
 
-        resultados = []
-        for nombre, edge in casos:
-            msgs = [{"role": "user",
-                    "content": PROMPT_BENCH if edge else
-                                "Escribe un párrafo de 70 palabras sobre el cine negro."}]
-            imgs = [] if edge is None else [llm.encode_image(str(img), max_edge=edge)]
-            prev = llm.stats()
-            t0 = time.time()
-            try:
-                llm.chat(msgs, images=imgs, max_tokens=260, json_mode=False)
-            except llm.LLMError as exc:
-                print(f"  {nombre:24s} ERROR: {exc}")
-                continue
-            dt = time.time() - t0
-            s = llm.stats()
-            ptok = s["prompt_tokens"] - prev["prompt_tokens"]
-            ctok = s["completion_tokens"] - prev["completion_tokens"]
-            vel = ctok / dt if dt else 0
-            resultados.append((nombre, ptok, ctok, dt, vel))
-            print(f"  {nombre:24s} prompt={ptok:5d} compl={ctok:4d} "
-                f"{dt:6.1f}s  {vel:5.2f} tok/s")
-
-        # caso extra: misma imagen con el razonamiento desactivado
-        if config.EXTRA_BODY:
-            print("\n  Mismo caso con razonamiento OFF:")
-            prev = llm.stats()
-            t0 = time.time()
-            try:
-                llm.chat([{"role": "user", "content": PROMPT_BENCH}],
-                        images=[llm.encode_image(str(img), max_edge=1280)],
-                        max_tokens=260, json_mode=False)
-            except llm.LLMError as exc:
-                print(f"     ERROR: {exc}")
-            else:
+        for rep in (1, 2, 3):
+            print(f"\n--- Pasada {rep} ---")
+            for nombre, edge in casos:
+                msgs = [{"role": "user",
+                        "content": ("Describe en 60-80 palabras la escena de esta página."
+                                    if edge else
+                                    "Escribe un párrafo de 70 palabras sobre el cine negro.")}]
+                imgs = [] if edge is None else [llm.encode_image(str(img), max_edge=edge)]
+                prev = llm.stats()
+                t0 = time.time()
+                try:
+                    llm.chat(msgs, images=imgs, max_tokens=260, json_mode=False)
+                except llm.LLMError as exc:
+                    print(f"  {nombre:16s} ERROR: {exc}")
+                    continue
                 dt = time.time() - t0
                 s = llm.stats()
+                ptok = s["prompt_tokens"] - prev["prompt_tokens"]
                 ctok = s["completion_tokens"] - prev["completion_tokens"]
-                print(f"     imagen 1280px         prompt={s['prompt_tokens'] - prev['prompt_tokens']:5d} "
-                    f"compl={ctok:4d} {dt:6.1f}s  {ctok / dt:5.2f} tok/s")
+                vel = ctok / dt if dt else 0
+                print(f"  {nombre:16s} prompt={ptok:5d} compl={ctok:4d} "
+                    f"{dt:6.1f}s  {vel:5.2f} tok/s")
 
         print("\n--- LECTURA ---")
-        if resultados:
-            mejor = max(resultados, key=lambda r: r[4])
-            print(f"  Config más rápida: {mejor[0]} ({mejor[4]:.2f} tok/s)")
-            if resultados[0][4] > 0 and resultados[0][4] > 3:
-                print("  El texto puro va razonablemente: el cuello de botella es la IMAGEN.")
-                print("  -> prueba a bajar COMIC_MAX_EDGE o a usar un mmproj más pequeño.")
-            else:
-                print("  El texto puro también va lento: el cuello de botella es el MODELO/HW.")
-                print("  -> revisa offload a GPU (-ngl), -c y -np del llama-server.")
+        print("  Si la pasada 1 es mucho peor que la 2 y la 3 -> coste de ARRANQUE")
+        print("  (lazy load / page cache / mmproj en frío), no de imagen.")
+        print("  Si las tres pasan lentas -> el cuello de botella es real y sostenido.")
         return 0
+
+    
 
 
     def _ping(args) -> int:
@@ -161,6 +173,8 @@ def main() -> int:
     # ---------------------------------------------------------- 1. ingesta
     t0 = time.time()
     pag = pages.discover(in_dir)
+    if args.lote:
+        return _lote(args, pag)
     print(f"  {len(pag)} páginas detectadas")
 
     draft = cache.load_draft(comic) or {
@@ -177,6 +191,14 @@ def main() -> int:
                  "paginas": {}, "historias": [], "segmentacion": {}}
 
     # ---------------------------------------------------------- 2. análisis
+    if args.reanalizar:
+        hay_pendiente = True
+    else:
+        hay_pendiente = any(not cache.load_page(pg.sha1) for pg in pag)
+
+    if hay_pendiente and not args.sin_calentar:
+        _calentar(pag)
+
     if args.no_gui:
         reviewer = None
     else:

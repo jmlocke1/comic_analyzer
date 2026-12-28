@@ -27,11 +27,11 @@ MAX_PARALLEL = int(os.environ.get("COMIC_PARALLEL", "1"))
 
 # ---------------------------------------------------------------- generación
 # Presupuestos generosos: si un modelo razona, el "pensamiento" cuenta como tokens.
-MAX_TOKENS_PAGINA    = int(os.environ.get("COMIC_MAX_TOKENS_PAG", "1200"))
-MAX_TOKENS_SINOPSIS  = int(os.environ.get("COMIC_MAX_TOKENS_SYN", "2400"))
+MAX_TOKENS_PAGINA    = int(os.environ.get("COMIC_MAX_TOKENS_PAG", "900"))
+MAX_TOKENS_SINOPSIS  = int(os.environ.get("COMIC_MAX_TOKENS_SYN", "1600"))
 MAX_TOKENS_PING      = int(os.environ.get("COMIC_MAX_TOKENS_PING", "512"))
 # Techo al que se duplica el presupuesto cuando una respuesta se corta.
-MAX_TOKENS_TECHO     = int(os.environ.get("COMIC_MAX_TOKENS_TECHO", "4096"))
+MAX_TOKENS_TECHO     = int(os.environ.get("COMIC_MAX_TOKENS_TECHO", "2000"))
 
 TEMPERATURE = 0.1
 

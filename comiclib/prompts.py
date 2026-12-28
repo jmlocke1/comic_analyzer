@@ -33,8 +33,8 @@ SISTEMA_PAGINA = (
     '  "titulo_confianza": 0.0,\n'
     '  "creditos": {"guion": null, "dibujo": null, "entintado": null, "color": null, '
     '"letra": null, "otros": null},\n'
-    '  "texto": "transcripción compacta y fiel del texto legible (diálogos, rótulos, '
-    "onomatopeyas); cadena vacía si no hay\",\n"
+    '  "texto": "RESUMEN fiel y compacto del contenido textual de la página: acotaciones, rótulos y el sentido de los diálogos que hacen avanzar la acción. Cadena vacía si no hay",\n'
+
     '  "resumen_visual": "2-3 frases en español describiendo la acción y la ilustración",\n'
     '  "es_historia": true,\n'
     '  "duda": false,\n'
@@ -47,6 +47,9 @@ SISTEMA_PAGINA = (
     "- Las páginas de publicidad NO son historias.\n"
     "- Si la página está borrosa, cortada o mal escaneada, reflejalo en \"duda\" y baja "
     "\"confianza\"."
+    "- SE CONCISO. \"texto\" nunca debe pasar de 100 palabras. No copies diálogos literales "
+    "completos, no listes onomatopeyas repetidas, no describas lo que ya cubre \"resumen_visual\".\n"
+    "- \"resumen_visual\" son 2 frases máximo. No excedas 600 tokens en total.\n"
 )
 
 

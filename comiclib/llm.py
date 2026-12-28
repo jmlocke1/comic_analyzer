@@ -261,11 +261,13 @@ def chat(messages: list[dict],
                 _STATS["cortes"] += 1
             if not want_json:
                 return text                      # texto libre: el parcial sirve
-            if budget < ceiling and intentos_budget < 3:
-                nuevo = min(ceiling, budget * 2)
-                print(f"    [aviso] cortado a {budget} tok -> reintento con {nuevo}")
+            if want_json and intentos_json < 1:
+                # Un único reintento. El prompt ahora acota la salida, así que
+                # duplicar el presupuesto casi siempre es tirar tokens a la basura.
+                nuevo = min(ceiling, max(budget, 1200))
+                print(f"    [aviso] cortado a {budget} tok -> único reintento con {nuevo}")
                 budget = nuevo
-                intentos_budget += 1
+                intentos_json += 1
                 continue
             raise Truncated(text, budget, ceiling)
 

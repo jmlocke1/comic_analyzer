@@ -187,12 +187,13 @@ def chat(messages: list[dict],
         "temperature": temperature,
         "stream": False,
     }
-    if config.EXTRA_BODY:
-        base_payload.update(config.EXTRA_BODY)
+    extra = dict(config.EXTRA_BODY or {})
+    extra_on = bool(extra)
 
     want_json = json_mode
     use_schema = json_mode
     schema_rechazado = False
+    extra_rechazado = False
 
     budget = max_tokens
     intentos_red = 0
@@ -217,10 +218,18 @@ def chat(messages: list[dict],
             raise LLMError(str(exc)) from exc
 
         # El servidor no acepta response_format: seguimos, pero parseando el texto.
-        if r.status_code == 400 and use_schema and not schema_rechazado:
-            schema_rechazado = True
-            use_schema = False
-            continue
+        if r.status_code == 400:
+            if use_schema and not schema_rechazado:
+                schema_rechazado = True
+                use_schema = False
+                print("    [aviso] el servidor rechaza response_format; sigo sin él")
+                continue
+            if extra_on and not extra_rechazado:
+                extra_rechazado = True
+                extra_on = False
+                print("    [aviso] el servidor rechaza chat_template_kwargs; sigo sin ellos")
+                continue
+            raise LLMError(f"HTTP 400: {r.text[:400]}")
 
         if r.status_code >= 500:
             intentos_red += 1

@@ -39,7 +39,21 @@ TEMPERATURE = 0.1
 # razonamiento de tu build de llama.cpp, por ejemplo:
 #   COMIC_EXTRA_BODY='{"chat_template_kwargs":{"enable_thinking":false}}' \
 #       ./.venv/bin/python run.py mi_comic
-EXTRA_BODY = json.loads(os.environ.get("COMIC_EXTRA_BODY", "{}"))
+# ---------------------------------------------------------------- razonamiento
+# Tu chat template declara enable_thinking / reasoning_effort.
+# "off" evita el bloque de pensamiento: menos tokens y menos latencia.
+THINKING = os.environ.get("COMIC_THINKING", "off").strip().lower()
+
+if THINKING in ("off", "false", "no", "0", ""):
+    EXTRA_BODY = {"chat_template_kwargs": {"reasoning_effort": "off",
+                                           "enable_thinking": False}}
+else:
+    EXTRA_BODY = {"chat_template_kwargs": {"reasoning_effort": THINKING,
+                                           "enable_thinking": True}}
+
+# Sobrescritura manual total, si en algún momento hace falta
+if os.environ.get("COMIC_EXTRA_BODY"):
+    EXTRA_BODY = json.loads(os.environ["COMIC_EXTRA_BODY"])
 
 
 # ---------------------------------------------------------------- umbrales

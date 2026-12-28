@@ -27,10 +27,75 @@ def main() -> int:
     ap.add_argument("--reanalizar", action="store_true", help="Ignora la caché de páginas")
     ap.add_argument("--ping", action="store_true", help="Comprueba el servidor y la visión")
     ap.add_argument("--imagen", help="Imagen concreta para --ping (por defecto, una del cómic)")
+    ap.add_argument("--benchmark", action="store_true",
+                    help="Mide velocidad texto vs visión y distintos tamaños de imagen")
+
 
     args = ap.parse_args()
 
     config.MAX_PARALLEL = args.parallel
+
+    PROMPT_BENCH = "Describe en 60-80 palabras la escena de esta página de cómic."
+
+
+    def _benchmark(args, img) -> int:
+        print("\n=== BENCHMARK DE RENDIMIENTO ===")
+        casos = [("solo texto (sin imagen)", None)]
+        for edge in (768, 1024, 1280, 1600):
+            casos.append((f"imagen {edge}px", edge))
+
+        resultados = []
+        for nombre, edge in casos:
+            msgs = [{"role": "user",
+                    "content": PROMPT_BENCH if edge else
+                                "Escribe un párrafo de 70 palabras sobre el cine negro."}]
+            imgs = [] if edge is None else [llm.encode_image(str(img), max_edge=edge)]
+            prev = llm.stats()
+            t0 = time.time()
+            try:
+                llm.chat(msgs, images=imgs, max_tokens=260, json_mode=False)
+            except llm.LLMError as exc:
+                print(f"  {nombre:24s} ERROR: {exc}")
+                continue
+            dt = time.time() - t0
+            s = llm.stats()
+            ptok = s["prompt_tokens"] - prev["prompt_tokens"]
+            ctok = s["completion_tokens"] - prev["completion_tokens"]
+            vel = ctok / dt if dt else 0
+            resultados.append((nombre, ptok, ctok, dt, vel))
+            print(f"  {nombre:24s} prompt={ptok:5d} compl={ctok:4d} "
+                f"{dt:6.1f}s  {vel:5.2f} tok/s")
+
+        # caso extra: misma imagen con el razonamiento desactivado
+        if config.EXTRA_BODY:
+            print("\n  Mismo caso con razonamiento OFF:")
+            prev = llm.stats()
+            t0 = time.time()
+            try:
+                llm.chat([{"role": "user", "content": PROMPT_BENCH}],
+                        images=[llm.encode_image(str(img), max_edge=1280)],
+                        max_tokens=260, json_mode=False)
+            except llm.LLMError as exc:
+                print(f"     ERROR: {exc}")
+            else:
+                dt = time.time() - t0
+                s = llm.stats()
+                ctok = s["completion_tokens"] - prev["completion_tokens"]
+                print(f"     imagen 1280px         prompt={s['prompt_tokens'] - prev['prompt_tokens']:5d} "
+                    f"compl={ctok:4d} {dt:6.1f}s  {ctok / dt:5.2f} tok/s")
+
+        print("\n--- LECTURA ---")
+        if resultados:
+            mejor = max(resultados, key=lambda r: r[4])
+            print(f"  Config más rápida: {mejor[0]} ({mejor[4]:.2f} tok/s)")
+            if resultados[0][4] > 0 and resultados[0][4] > 3:
+                print("  El texto puro va razonablemente: el cuello de botella es la IMAGEN.")
+                print("  -> prueba a bajar COMIC_MAX_EDGE o a usar un mmproj más pequeño.")
+            else:
+                print("  El texto puro también va lento: el cuello de botella es el MODELO/HW.")
+                print("  -> revisa offload a GPU (-ngl), -c y -np del llama-server.")
+        return 0
+
 
     def _ping(args) -> int:
         print("Servidor:")
@@ -66,7 +131,8 @@ def main() -> int:
             print("\n  No encontré ninguna imagen de prueba.")
             print("  Pásala a mano:  ./.venv/bin/python run.py mi_comic --ping --imagen /ruta/foto.jpg")
             return 0
-
+        if args.benchmark:
+            return _benchmark(args, img)
         print(f"\nImagen de prueba: {img}")
         print(f"  payload enviado: {len(llm.encode_image(str(img))) // 1024} KiB (base64)")
         print(f"  presupuesto: {config.MAX_TOKENS_PING} tok")

@@ -137,3 +137,141 @@ Respuesta: Portada del cómic "Batman y Robin" (Baticomic) que muestra a ambos h
   tiempo 141.0s | {'llamadas': 1, 'prompt_tokens': 1075, 'completion_tokens': 165, 'cortes': 0}
 
 
+Lanza esto y pégame la salida:
+./.venv/bin/python run.py mi_comic --ping --benchmark
+=== BENCHMARK DE RENDIMIENTO ===
+  solo texto (sin imagen)  prompt=   39 compl= 260   10.2s  25.49 tok/s
+  imagen 768px             prompt= 1082 compl= 181  147.0s   1.23 tok/s
+  imagen 1024px            prompt= 1082 compl= 251  137.6s   1.82 tok/s
+  imagen 1280px            prompt= 1082 compl= 197  137.4s   1.43 tok/s
+  imagen 1600px            prompt= 1246 compl= 215  164.9s   1.30 tok/s
+
+  Mismo caso con razonamiento OFF:
+     imagen 1280px         prompt= 1082 compl= 195    5.4s  35.87 tok/s
+
+--- LECTURA ---
+  Config más rápida: solo texto (sin imagen) (25.49 tok/s)
+  El texto puro va razonablemente: el cuello de botella es la IMAGEN.
+  -> prueba a bajar COMIC_MAX_EDGE o a usar un mmproj más pequeño.
+
+
+Datos adicionales:
+1. Línea de comando con la que arranco el servidor:
+#!/usr/bin/env bash
+
+MODEL_DIR="/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k"
+MODEL_FILE="$MODEL_DIR/Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf"
+MMPROJ_FILE="$MODEL_DIR/mmproj-BF16.gguf"
+
+# Busca llama-server en la compilación habitual de ~/llama.cpp o en el PATH
+if [ -x "$HOME/llama.cpp/build/bin/llama-server" ]; then
+  SERVER_BIN="$HOME/llama.cpp/build/bin/llama-server"
+elif command -v llama-server >/dev/null 2>&1; then
+  SERVER_BIN="$(command -v llama-server)"
+else
+  echo "No se encontró llama-server. Comprueba la ruta de compilación en ~/llama.cpp/build/bin/" >&2
+  exit 1
+fi
+
+for f in "$MODEL_FILE" "$MMPROJ_FILE"; do
+  if [ ! -f "$f" ]; then
+    echo "Archivo no encontrado: $f" >&2
+    exit 1
+  fi
+done
+
+exec "$SERVER_BIN" \
+  -m "$MODEL_FILE" \
+  --mmproj "$MMPROJ_FILE" \
+  --no-mmproj-offload \
+  --image-min-tokens 1024 \
+  -ngl 99 \
+  --cpu-moe \
+  --moe-cache-mib 3584 \
+  --moe-cache-cpu-share 0.0 \
+  --load-mode none \
+  --lazy-mode on \
+  -t 4 \
+  -np 1 \
+  -c 60000 \
+  --flash-attn on \
+  --cache-type-k q8_0 \
+  --cache-type-v q8_0 \
+  --jinja \
+  --host 127.0.0.1 \
+  --port 8080
+
+  2. Hardware:
+  - Ordenador: Fujitsu Celsius W520 
+  - RAM: 24 GB en 2 módulos de 8 GB y 2 módulos de 4 GB
+  - Procesador: Intel Xeon CPU E3-1230 V2 @ 3.30GHz × 4 núcleos físicos, 8 núcleos lógicos
+  - Tarjeta gráfica: Nvidia Geforce RTX 3050 8GB
+
+  3. Al iniciar el servidor, la salida en pantalla es la siguiente:
+  ./Qwen4-35B-A3B-q3k-XEON.sh
+0.00.354.196 I srv  llama_server: initializing ...
+0.00.354.225 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.358.638 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.368.061 I srv    load_model: loading model '/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/Qwen4-35B-A3B-UD-IQ3_XXS-q3k-q4k.gguf'
+0.01.104.890 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.414.901 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.414.912 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.414.940 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.415.026 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.01.415.055 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.01.415.083 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.01.415.207 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.01.415.245 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.01.415.282 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.01.415.323 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.01.415.362 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.01.415.372 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.01.415.381 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.01.415.422 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.01.415.451 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.01.415.469 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.01.415.476 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.01.415.504 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.415.576 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.415.605 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.01.415.642 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.01.415.675 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.415.705 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.415.735 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.01.415.766 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.01.415.797 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.01.415.805 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.01.415.813 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.01.415.824 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.01.415.876 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+1.30.360.636 I cmn          init: llama threadpool init, n_threads = 4
+1.30.908.456 W load_hparams: image max tokens is capped to 2116 by default, the model supports up to 4096
+1.30.908.469 W load_hparams: use --image-max-tokens to raise it, this needs more memory
+1.36.117.319 I srv    load_model: loaded multimodal model, '/media/josemi/Programas/Llama/models/Qwen4-35B-A3B-q3k/mmproj-BF16.gguf'
+1.36.218.873 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 60160, kv_unified = 'false'
+1.36.220.072 I srv    load_model: prompt sharing between slots is disabled: single slot
+1.36.249.577 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+1.36.250.737 I srv  server_run_i: model loaded
+1.36.251.285 I srv  server_on_li: listening on http://localhost:8080
+
+
+Experimento 1: servidor nuevo
+
+Cambia solo esto y repite el benchmark. He marcado con # lo que varía:
+
+exec "$SERVER_BIN" \
+  -m "$MODEL_FILE" \
+  --mmproj "$MMPROJ_FILE" \
+  --image-min-tokens 512 \        # <- era 1024
+  -ngl 99 \
+  --cpu-moe \
+  --moe-cache-mib 3584 \
+  -t 8 \                          # <- era 4 (tienes 8 hilos lógicos)
+  -np 4 \                         # <- era 1
+  -c 24000 \                      # <- era 60000
+  --flash-attn on \
+  --cache-type-k q8_0 \
+  --cache-type-v q8_0 \
+  --jinja \
+  --host 127.0.0.1 --port 8080
+  # fuera: --load-mode none --lazy-mode on --no-mmproj-offload
